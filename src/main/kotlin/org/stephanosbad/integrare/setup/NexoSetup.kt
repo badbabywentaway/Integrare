@@ -65,8 +65,6 @@ class NexoSetup(
     private val recipes = catalog.recipes.filter { it.isAvailable(resolveMaterial) }
     private val blocks = catalog.items.filterIsInstance<CatalogItem.Block>()
     private val furniture = catalog.items.filterIsInstance<CatalogItem.Furniture>()
-    private val headModelArmor = catalog.items.filterIsInstance<CatalogItem.Armor>()
-        .filter { it.slot == EquipmentSlot.HEAD && it.wornHeadModelTexture != null && it.wornLayerTexture == null }
     private val wornLayerArmor = catalog.items.filterIsInstance<CatalogItem.Armor>().filter { it.wornLayerTexture != null }
 
     override val nextSteps = listOf(
@@ -114,10 +112,6 @@ class NexoSetup(
                 copyTexture(catalog, item, TextureResolution.REDUCED,
                     File(assetsFolder, "textures/${item.texture}.png"), logger)
             }
-            textures += headModelArmor.count { piece ->
-                copyTexture(catalog, piece.wornHeadModelTexture!!, TextureResolution.REDUCED,
-                    File(assetsFolder, "textures/${piece.wornHeadModelTexture}.png"), logger)
-            }
             textures += wornLayerArmor.count { piece ->
                 copyTexture(catalog, piece.wornLayerTexture!!, TextureResolution.FULL,
                     File(assetsFolder, "textures/${piece.wornLayerTexture}.png"), logger)
@@ -132,12 +126,6 @@ class NexoSetup(
                 messages.add("Generating furniture models...")
                 writeFurnitureModels()
                 messages.add("  ✓ Generated ${furniture.size} furniture models")
-            }
-
-            if (headModelArmor.isNotEmpty()) {
-                messages.add("Generating armor head models...")
-                writeArmorModels()
-                messages.add("  ✓ Generated ${headModelArmor.size} armor head models")
             }
 
             if (wornLayerArmor.isNotEmpty()) {
@@ -242,19 +230,18 @@ class NexoSetup(
     }
 
     /**
-     * Writes a wearable armor piece. Without [wornLayerTexture][CatalogItem.Armor.wornLayerTexture]
-     * or [wornHeadModelTexture][CatalogItem.Armor.wornHeadModelTexture], the worn-body appearance
-     * is [item]'s own [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s vanilla look - only the
-     * inventory icon and optional stat bonuses are custom. `Components.equippable` and
-     * `AttributeModifiers` schema per Nexo's component-based (1.21.2+) armor docs.
+     * Writes a wearable armor piece. Without [wornLayerTexture][CatalogItem.Armor.wornLayerTexture],
+     * the worn-body appearance is [item]'s own [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s
+     * vanilla look - only the inventory icon and optional stat bonuses are custom.
+     * `Components.equippable` and `AttributeModifiers` schema per Nexo's component-based
+     * (1.21.2+) armor docs.
      *
-     * [wornLayerTexture] - confirmed working live for HEAD, contrary to Nexo's own bundled
-     * `nexo_armor.yml` example, which only demonstrates `CustomArmor`'s `layer1`/`layer2` for
-     * CHEST/LEGS/FEET and uses a plain 3D model for HEAD instead (presumably a stylistic choice
-     * in that example, not a real limitation) - takes priority over [wornHeadModelTexture] when
-     * both are set, since it keeps the custom flat icon AND gives a properly-shaped worn
-     * appearance (reusing the real head UV region), unlike the model path which replaces the
-     * icon with a crude 3D-rendered box (see [writeArmorModels]). `CustomArmor.id` is this
+     * [wornLayerTexture] uses `CustomArmor`'s `layer1`/`layer2` - confirmed live for HEAD too,
+     * contrary to Nexo's own bundled `nexo_armor.yml` example, which only demonstrates this
+     * for CHEST/LEGS/FEET and uses a plain 3D model for HEAD instead (an earlier attempt here
+     * used that model technique - a crude 3D-rendered box that also replaced the flat icon;
+     * removed once the layer system was confirmed to work for HEAD as well, since it's a
+     * strictly better result: real worn shape AND keeps the icon). `CustomArmor.id` is this
      * item's own id - every piece of this one item is its own "set" for now (no shared sets
      * across items yet).
      */
@@ -267,14 +254,10 @@ class NexoSetup(
             item.lore.forEach { appendLine("    - ${yamlQuote(it)}") }
         }
         appendLine("  Pack:")
-        if (item.wornLayerTexture == null && item.wornHeadModelTexture != null && item.slot == EquipmentSlot.HEAD) {
-            appendLine("    model: $namespace:item/${item.id}")
-        } else {
-            appendLine("    generate_model: true")
-            appendLine("    parent_model: \"item/generated\"")
-            appendLine("    textures:")
-            appendLine("      layer0: $namespace:${item.texture}")
-        }
+        appendLine("    generate_model: true")
+        appendLine("    parent_model: \"item/generated\"")
+        appendLine("    textures:")
+        appendLine("      layer0: $namespace:${item.texture}")
         if (item.wornLayerTexture != null) {
             val populatedLayer = if (item.slot == EquipmentSlot.LEGS) 2 else 1
             val blankLayer = if (populatedLayer == 1) 2 else 1
@@ -357,14 +340,6 @@ class NexoSetup(
             val file = File(assetsFolder, "models/item/${piece.id}.json")
             file.parentFile.mkdirs()
             file.writeText(chairShapedModelJson(namespace, piece.texture))
-        }
-    }
-
-    private fun writeArmorModels() {
-        for (piece in headModelArmor) {
-            val file = File(assetsFolder, "models/item/${piece.id}.json")
-            file.parentFile.mkdirs()
-            file.writeText(helmetShapedModelJson(namespace, piece.wornHeadModelTexture!!))
         }
     }
 
