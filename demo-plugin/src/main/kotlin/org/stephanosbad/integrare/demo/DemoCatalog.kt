@@ -54,7 +54,8 @@ object DemoCatalog {
             baseMaterial = Material.IRON_HELMET,
             armor = 4.0,
             armorToughness = 1.0,
-            wornLayerTexture = "armor/ruby_helmet_layer_1"
+            wornLayerTexture = "armor/ruby_helmet_layer_1",
+            wornHeadModelTexture = "item/ruby_helmet_worn"
         )
 
         val recipes = listOf(

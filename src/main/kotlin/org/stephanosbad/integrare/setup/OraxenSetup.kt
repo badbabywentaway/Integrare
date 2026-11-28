@@ -18,6 +18,7 @@
 package org.stephanosbad.integrare.setup
 
 import org.bukkit.Material
+import org.bukkit.inventory.EquipmentSlot
 import org.stephanosbad.integrare.ProviderKind
 import org.stephanosbad.integrare.catalog.CatalogItem
 import org.stephanosbad.integrare.catalog.CatalogRecipe
@@ -25,8 +26,10 @@ import org.stephanosbad.integrare.catalog.Ingredient
 import org.stephanosbad.integrare.catalog.ItemCatalog
 import org.stephanosbad.integrare.catalog.TextureResolution
 import org.stephanosbad.integrare.catalog.ToolTier
+import java.awt.image.BufferedImage
 import java.io.File
 import java.util.logging.Logger
+import javax.imageio.ImageIO
 
 /**
  * Installs an [ItemCatalog] into Oraxen's plugin folder.
@@ -72,6 +75,7 @@ class OraxenSetup(
     private val recipes = catalog.recipes.filter { it.isAvailable(resolveMaterial) }
     private val blocks = catalog.items.filterIsInstance<CatalogItem.Block>()
     private val furniture = catalog.items.filterIsInstance<CatalogItem.Furniture>()
+    private val wornLayerArmor = catalog.items.filterIsInstance<CatalogItem.Armor>().filter { it.wornLayerTexture != null }
 
     override val nextSteps = listOf("Run /oraxen reload all", "Restart the server (recommended)")
 
@@ -131,6 +135,12 @@ class OraxenSetup(
                     File(packFolder, "assets/$namespace/textures/${item.texture}.png"), logger)
             }
             messages.add("  ✓ Copied $textures texture files")
+
+            if (wornLayerArmor.isNotEmpty()) {
+                messages.add("Generating armor layer textures...")
+                wornLayerArmor.forEach { writeArmorLayerTextures(it) }
+                messages.add("  ✓ ${wornLayerArmor.size} armor layer texture sets")
+            }
 
             messages.add("Creating README...")
             writeReadme(
@@ -277,12 +287,22 @@ class OraxenSetup(
     }
 
     /**
-     * Writes a wearable armor piece. The worn-body appearance is [item]'s own
-     * [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s vanilla look - only the
-     * inventory icon and optional stat bonuses are custom (no custom worn skin yet).
+     * Writes a wearable armor piece. Without [wornLayerTexture][CatalogItem.Armor.wornLayerTexture],
+     * the worn-body appearance is [item]'s own [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s
+     * vanilla look - only the inventory icon and optional stat bonuses are custom.
      * `Components.equippable` schema per Oraxen's component-based (1.21.2+) armor docs
      * and the `AttributeModifiers` schema per its own bundled items/weapons.yml example
-     * (see [appendItem]) - not yet live-tested.
+     * (see [appendItem]).
+     *
+     * With [wornLayerTexture][CatalogItem.Armor.wornLayerTexture], `equippable.model` points
+     * at this item's own id as the shared equipment-asset id - confirmed by decompiling
+     * Oraxen's own `ComponentArmorModels.armorPrefix`/`copyArmorLayerTextures`: it scans every
+     * texture file for one whose *filename* (any folder) ends with `_armor_layer_1.png` or
+     * `_armor_layer_2.png`, strips that suffix for the prefix, and uses the prefix as the
+     * equipment-asset id - matching its own bundled `items/armors.yml` example, where
+     * `ruby_helmet`/`ruby_chestplate`/etc. all share `equippable.model: oraxen:ruby` and a
+     * `ruby_armor_layer_1/2.png` pair with no per-item YAML layer reference at all. See
+     * [writeArmorLayerTextures].
      */
     private fun StringBuilder.appendArmor(item: CatalogItem.Armor) {
         appendLine("${item.id}:")
@@ -300,6 +320,7 @@ class OraxenSetup(
         appendLine("  Components:")
         appendLine("    equippable:")
         appendLine("      slot: ${item.slot.name}")
+        if (item.wornLayerTexture != null) appendLine("      model: $namespace:${item.id}")
         item.durability?.let {
             appendLine("  Mechanics:")
             appendLine("    durability:")
@@ -323,6 +344,29 @@ class OraxenSetup(
      */
     private fun StringBuilder.appendAttributeModifier(attribute: String, amount: String, slot: String) {
         appendLine("    - { attribute: $attribute, amount: $amount, operation: 0, slot: $slot }")
+    }
+
+    /**
+     * Writes the two layer textures Oraxen's naming-convention armor-layer system picks up
+     * for [item] (see [appendArmor]) - [item]'s own
+     * [wornLayerTexture][CatalogItem.Armor.wornLayerTexture] goes into whichever layer its
+     * [slot][CatalogItem.Armor.slot] actually uses (layer_1 for HEAD/CHEST/FEET, layer_2 for
+     * LEGS, matching vanilla's own armor-layer convention); the other layer, unused by this
+     * piece, is a blank transparent placeholder generated on the fly. The destination
+     * filenames - not their folder - are what Oraxen's own code matches on.
+     */
+    private fun writeArmorLayerTextures(item: CatalogItem.Armor) {
+        val wornTexture = item.wornLayerTexture ?: return
+        val populatedLayer = if (item.slot == EquipmentSlot.LEGS) 2 else 1
+        val blankLayer = if (populatedLayer == 1) 2 else 1
+        copyTexture(
+            catalog, wornTexture, TextureResolution.FULL,
+            File(packFolder, "assets/$namespace/textures/armor/${item.id}_armor_layer_$populatedLayer.png"),
+            logger
+        )
+        val blankFile = File(packFolder, "assets/$namespace/textures/armor/${item.id}_armor_layer_$blankLayer.png")
+        blankFile.parentFile.mkdirs()
+        ImageIO.write(BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB), "png", blankFile)
     }
 
     // ── Recipes ──────────────────────────────────────────────────────────────

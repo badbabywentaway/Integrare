@@ -185,6 +185,36 @@ internal fun chairShapedModelJsonRaw(namespace: String, texture: String): String
     """.trimIndent()
 }
 
+/**
+ * A rough helmet shape (a head-covering dome plus a visor band) for a provider that renders
+ * worn headgear from the item's own 3D model rather than a separate worn-skin layer system -
+ * confirmed as Nexo's own documented technique for HEAD-slot equippables (its bundled
+ * `items/nexo_defaults/nexo_armor.yml` example: a plain `Pack.model` reference, no
+ * `CustomArmor` block, explicitly only for the head - chest/legs/feet use the layer system
+ * instead). No `display.head` override is applied here - Nexo's own example uses none, so
+ * this starts from the raw, default-positioned geometry; still needs live-tested tuning, the
+ * same way [chairShapedModelJson]'s transform did, if the first try renders off-center.
+ *
+ * Reuses the same solid-fill-texture requirement as [chairShapedModelJson] - this needs a
+ * texture authored as a filled shape, not the transparent-background icon cutout a
+ * [CatalogItem.Armor.texture] normally is.
+ */
+internal fun helmetShapedModelJson(namespace: String, texture: String): String {
+    val tex = "$namespace:$texture"
+    val dome = texturedCuboidJson(listOf(1, 1, 1), listOf(15, 18, 15))
+    return """
+        {
+          "textures": {
+            "particle": "$tex",
+            "texture": "$tex"
+          },
+          "elements": [
+        $dome
+          ]
+        }
+    """.trimIndent()
+}
+
 /** Writes a README describing what was generated and what to do next. */
 internal fun writeReadme(
     file: File,

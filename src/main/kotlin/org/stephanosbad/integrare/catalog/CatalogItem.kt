@@ -116,8 +116,12 @@ sealed interface CatalogItem {
      * convention as [texture] - a texture under `textures/`), exactly the shape of a
      * vanilla armor layer texture (64x32, same UV layout as a player skin's corresponding
      * body region) wherever a provider's own armor-rendering system can use one; ignored by
-     * a provider that can't (confirmed so far: this is ItemsAdder-specific - Oraxen/Nexo
-     * already render a proper worn shape from [texture] alone, no separate layer needed).
+     * a provider that can't. Confirmed used by both
+     * [ItemsAdderSetup][org.stephanosbad.integrare.setup.ItemsAdderSetup] (its `equipment.id`
+     * + `equipments:` block) and
+     * [OraxenSetup][org.stephanosbad.integrare.setup.OraxenSetup] (its `equippable.model` +
+     * filename-convention layer textures) - Nexo uses this same system for CHEST/LEGS/FEET
+     * too, but not for HEAD, which instead needs [wornHeadModelTexture].
      *
      * @property slot Equipment slot this piece is worn in
      * @property baseMaterial Vanilla armor material the custom item is built on
@@ -126,6 +130,13 @@ sealed interface CatalogItem {
      * @property armorToughness Bonus armor toughness, on top of [baseMaterial]'s own
      * @property knockbackResistance Bonus knockback resistance, on top of [baseMaterial]'s own
      * @property wornLayerTexture Real worn-skin layer texture, where a provider can use one
+     * @property wornHeadModelTexture Real worn-shape texture for a HEAD-slot piece, where a
+     * provider renders worn headgear from the item's own 3D model instead of a layer system
+     * (confirmed so far: Nexo's own documented technique - see
+     * [NexoSetup][org.stephanosbad.integrare.setup.NexoSetup]). Must be a solid-filled
+     * texture, not an icon-style cutout - same requirement as
+     * [CatalogItem.Furniture]'s texture. Ignored for any slot other than HEAD, and by a
+     * provider that doesn't use this technique.
      */
     data class Armor(
         override val id: String,
@@ -138,6 +149,7 @@ sealed interface CatalogItem {
         val armorToughness: Double? = null,
         val knockbackResistance: Double? = null,
         val wornLayerTexture: String? = null,
+        val wornHeadModelTexture: String? = null,
         override val lore: List<String> = emptyList(),
         override val permission: String? = null,
         override val overrides: Map<ProviderKind, Overrides> = emptyMap()

@@ -18,14 +18,17 @@
 package org.stephanosbad.integrare.setup
 
 import org.bukkit.Material
+import org.bukkit.inventory.EquipmentSlot
 import org.stephanosbad.integrare.ProviderKind
 import org.stephanosbad.integrare.catalog.CatalogItem
 import org.stephanosbad.integrare.catalog.CatalogRecipe
 import org.stephanosbad.integrare.catalog.Ingredient
 import org.stephanosbad.integrare.catalog.ItemCatalog
 import org.stephanosbad.integrare.catalog.TextureResolution
+import java.awt.image.BufferedImage
 import java.io.File
 import java.util.logging.Logger
+import javax.imageio.ImageIO
 
 /**
  * Installs an [ItemCatalog] into Nexo's plugin folder.
@@ -62,6 +65,9 @@ class NexoSetup(
     private val recipes = catalog.recipes.filter { it.isAvailable(resolveMaterial) }
     private val blocks = catalog.items.filterIsInstance<CatalogItem.Block>()
     private val furniture = catalog.items.filterIsInstance<CatalogItem.Furniture>()
+    private val headModelArmor = catalog.items.filterIsInstance<CatalogItem.Armor>()
+        .filter { it.slot == EquipmentSlot.HEAD && it.wornHeadModelTexture != null && it.wornLayerTexture == null }
+    private val wornLayerArmor = catalog.items.filterIsInstance<CatalogItem.Armor>().filter { it.wornLayerTexture != null }
 
     override val nextSteps = listOf(
         "Run /nexo reload all",
@@ -104,9 +110,17 @@ class NexoSetup(
             messages.add("  ✓ Items configuration created (${catalog.items.size} items)")
 
             messages.add("Copying texture files...")
-            val textures = catalog.items.count { item ->
+            var textures = catalog.items.count { item ->
                 copyTexture(catalog, item, TextureResolution.REDUCED,
                     File(assetsFolder, "textures/${item.texture}.png"), logger)
+            }
+            textures += headModelArmor.count { piece ->
+                copyTexture(catalog, piece.wornHeadModelTexture!!, TextureResolution.REDUCED,
+                    File(assetsFolder, "textures/${piece.wornHeadModelTexture}.png"), logger)
+            }
+            textures += wornLayerArmor.count { piece ->
+                copyTexture(catalog, piece.wornLayerTexture!!, TextureResolution.FULL,
+                    File(assetsFolder, "textures/${piece.wornLayerTexture}.png"), logger)
             }
             messages.add("  ✓ Copied $textures texture files")
 
@@ -118,6 +132,18 @@ class NexoSetup(
                 messages.add("Generating furniture models...")
                 writeFurnitureModels()
                 messages.add("  ✓ Generated ${furniture.size} furniture models")
+            }
+
+            if (headModelArmor.isNotEmpty()) {
+                messages.add("Generating armor head models...")
+                writeArmorModels()
+                messages.add("  ✓ Generated ${headModelArmor.size} armor head models")
+            }
+
+            if (wornLayerArmor.isNotEmpty()) {
+                messages.add("Generating armor blank layer textures...")
+                wornLayerArmor.forEach { writeBlankArmorLayer(it) }
+                messages.add("  ✓ ${wornLayerArmor.size} blank layer textures")
             }
 
             messages.add("Generating recipes...")
@@ -216,11 +242,21 @@ class NexoSetup(
     }
 
     /**
-     * Writes a wearable armor piece. The worn-body appearance is [item]'s own
-     * [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s vanilla look - only the
-     * inventory icon and optional stat bonuses are custom (no custom worn skin yet).
-     * `Components.equippable` and `AttributeModifiers` schema per Nexo's component-based
-     * (1.21.2+) armor docs - not yet live-tested.
+     * Writes a wearable armor piece. Without [wornLayerTexture][CatalogItem.Armor.wornLayerTexture]
+     * or [wornHeadModelTexture][CatalogItem.Armor.wornHeadModelTexture], the worn-body appearance
+     * is [item]'s own [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s vanilla look - only the
+     * inventory icon and optional stat bonuses are custom. `Components.equippable` and
+     * `AttributeModifiers` schema per Nexo's component-based (1.21.2+) armor docs.
+     *
+     * [wornLayerTexture] - confirmed working live for HEAD, contrary to Nexo's own bundled
+     * `nexo_armor.yml` example, which only demonstrates `CustomArmor`'s `layer1`/`layer2` for
+     * CHEST/LEGS/FEET and uses a plain 3D model for HEAD instead (presumably a stylistic choice
+     * in that example, not a real limitation) - takes priority over [wornHeadModelTexture] when
+     * both are set, since it keeps the custom flat icon AND gives a properly-shaped worn
+     * appearance (reusing the real head UV region), unlike the model path which replaces the
+     * icon with a crude 3D-rendered box (see [writeArmorModels]). `CustomArmor.id` is this
+     * item's own id - every piece of this one item is its own "set" for now (no shared sets
+     * across items yet).
      */
     private fun StringBuilder.appendArmor(item: CatalogItem.Armor) {
         appendLine("${item.id}:")
@@ -231,14 +267,27 @@ class NexoSetup(
             item.lore.forEach { appendLine("    - ${yamlQuote(it)}") }
         }
         appendLine("  Pack:")
-        appendLine("    generate_model: true")
-        appendLine("    parent_model: \"item/generated\"")
-        appendLine("    textures:")
-        appendLine("      layer0: $namespace:${item.texture}")
+        if (item.wornLayerTexture == null && item.wornHeadModelTexture != null && item.slot == EquipmentSlot.HEAD) {
+            appendLine("    model: $namespace:item/${item.id}")
+        } else {
+            appendLine("    generate_model: true")
+            appendLine("    parent_model: \"item/generated\"")
+            appendLine("    textures:")
+            appendLine("      layer0: $namespace:${item.texture}")
+        }
+        if (item.wornLayerTexture != null) {
+            val populatedLayer = if (item.slot == EquipmentSlot.LEGS) 2 else 1
+            val blankLayer = if (populatedLayer == 1) 2 else 1
+            appendLine("  CustomArmor:")
+            appendLine("    id: ${item.id}")
+            appendLine("    layer$populatedLayer: $namespace:${item.wornLayerTexture}")
+            appendLine("    layer$blankLayer: $namespace:armor/${item.id}_blank_layer_$blankLayer")
+        }
         appendLine("  Components:")
         item.durability?.let { appendLine("    max_damage: $it") }
         appendLine("    equippable:")
         appendLine("      slot: ${item.slot.name}")
+        if (item.wornLayerTexture != null) appendLine("      asset_id: $namespace:${item.id}")
         val slot = item.slot.name.lowercase()
         val stats = buildList {
             item.armor?.let { add("armor" to formatWhole(it)) }
@@ -309,6 +358,22 @@ class NexoSetup(
             file.parentFile.mkdirs()
             file.writeText(chairShapedModelJson(namespace, piece.texture))
         }
+    }
+
+    private fun writeArmorModels() {
+        for (piece in headModelArmor) {
+            val file = File(assetsFolder, "models/item/${piece.id}.json")
+            file.parentFile.mkdirs()
+            file.writeText(helmetShapedModelJson(namespace, piece.wornHeadModelTexture!!))
+        }
+    }
+
+    /** The layer [piece]'s own [CatalogItem.Armor.wornLayerTexture] doesn't use, left blank. */
+    private fun writeBlankArmorLayer(piece: CatalogItem.Armor) {
+        val blankLayer = if (piece.slot == EquipmentSlot.LEGS) 1 else 2
+        val file = File(assetsFolder, "textures/armor/${piece.id}_blank_layer_$blankLayer.png")
+        file.parentFile.mkdirs()
+        ImageIO.write(BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB), "png", file)
     }
 
     private fun writeRecipes() {
