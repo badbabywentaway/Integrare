@@ -25,14 +25,17 @@ import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.ShapelessRecipe
+import org.bukkit.inventory.EquipmentSlot
 import org.stephanosbad.integrare.ProviderKind
 import org.stephanosbad.integrare.catalog.CatalogItem
 import org.stephanosbad.integrare.catalog.CatalogRecipe
 import org.stephanosbad.integrare.catalog.Ingredient
 import org.stephanosbad.integrare.catalog.ItemCatalog
 import org.stephanosbad.integrare.catalog.TextureResolution
+import java.awt.image.BufferedImage
 import java.io.File
 import java.util.logging.Logger
+import javax.imageio.ImageIO
 
 /**
  * Installs an [ItemCatalog] into ItemsAdder's plugin folder.
@@ -160,6 +163,13 @@ class ItemsAdderSetup(
                     file.writeText(chairShapedModelJsonRaw(namespace, piece.texture))
                 }
                 messages.add("  ✓ ${furniture.size} furniture models")
+            }
+
+            val wornArmorPieces = armor.filter { it.wornLayerTexture != null }
+            if (wornArmorPieces.isNotEmpty()) {
+                messages.add("Generating armor layer textures...")
+                wornArmorPieces.forEach { writeArmorLayerTextures(it) }
+                messages.add("  ✓ ${wornArmorPieces.size} armor layer texture sets")
             }
 
             messages.add("Creating README...")
@@ -396,6 +406,17 @@ class ItemsAdderSetup(
                 appendLine()
             }
         }
+        val wornArmor = armor.filter { it.wornLayerTexture != null }
+        if (wornArmor.isNotEmpty()) {
+            appendLine("equipments:")
+            for (piece in wornArmor) {
+                appendLine("  ${piece.id}:")
+                appendLine("    type: armor")
+                appendLine("    layer_1: armor/${piece.id}_layer_1")
+                appendLine("    layer_2: armor/${piece.id}_layer_2")
+            }
+            appendLine()
+        }
         if (items.isNotEmpty() || armor.isNotEmpty()) {
             appendLine("items:")
             val entries: List<CatalogItem> = items + armor
@@ -495,15 +516,14 @@ class ItemsAdderSetup(
      * five for a plain item's). `graphics.texture` is what ItemsAdder's own armor docs
      * show for this exact case.
      *
-     * Known limitation, accepted as-is: with no real worn-body skin defined, ItemsAdder
-     * renders the worn appearance as the flat icon floating near the slot rather than a
-     * normal-looking helmet - confirmed live, including a dead-end attempt at a real 3D
-     * `graphics.model` instead (the item's own model/display block isn't what controls
-     * worn appearance at all in modern Minecraft - that's a wholly separate "equipment
-     * asset" format, `equipment.id` + a top-level `equipments:` block with real
-     * humanoid-skin layer textures, real art assets rather than something this generic
-     * placeholder-shape approach can produce). The stat bonuses and inventory icon both
-     * work correctly regardless.
+     * With no [CatalogItem.Armor.wornLayerTexture], ItemsAdder renders the worn appearance
+     * as the flat icon floating near the slot rather than a normal-looking helmet -
+     * confirmed live, including a dead-end attempt at a real 3D `graphics.model` instead
+     * (the item's own model/display block isn't what controls worn appearance at all in
+     * modern Minecraft - that's this wholly separate "equipment asset" format). With one,
+     * `equipment.id` references a same-named entry in a top-level `equipments:` block (see
+     * [itemsYaml]) holding the real layer texture(s) - see [writeArmorLayerTextures] for how
+     * those are written.
      */
     private fun StringBuilder.appendArmor(item: CatalogItem.Armor) {
         appendCommon(item)
@@ -515,6 +535,7 @@ class ItemsAdderSetup(
             appendLine("      max_custom_durability: $it")
         }
         appendLine("    equipment:")
+        if (item.wornLayerTexture != null) appendLine("      id: $namespace:${item.id}")
         appendLine("      slot: ${item.slot.name}")
         val stats = buildList {
             item.armor?.let { add("armor" to formatWhole(it)) }
@@ -525,6 +546,29 @@ class ItemsAdderSetup(
             appendLine("      slot_attribute_modifiers:")
             stats.forEach { (attribute, amount) -> appendLine("        $attribute: $amount") }
         }
+    }
+
+    /**
+     * Writes the two layer textures ItemsAdder's `equipments:` block references for [item]
+     * (see [appendArmor]/[itemsYaml]) - [item]'s own
+     * [wornLayerTexture][CatalogItem.Armor.wornLayerTexture] goes into whichever layer its
+     * [slot][CatalogItem.Armor.slot] actually uses (layer_1 for HEAD/CHEST/FEET, layer_2 for
+     * LEGS, matching vanilla's own armor-layer convention); the other layer, unused by this
+     * piece, is a blank transparent placeholder generated on the fly rather than asking a
+     * catalog author for a texture their item has no use for.
+     */
+    private fun writeArmorLayerTextures(item: CatalogItem.Armor) {
+        val wornTexture = item.wornLayerTexture ?: return
+        val populatedLayer = if (item.slot == EquipmentSlot.LEGS) 2 else 1
+        val blankLayer = if (populatedLayer == 1) 2 else 1
+        copyTexture(
+            catalog, wornTexture, TextureResolution.FULL,
+            File(contentFolder, "resourcepack/assets/$namespace/textures/armor/${item.id}_layer_$populatedLayer.png"),
+            logger
+        )
+        val blankFile = File(contentFolder, "resourcepack/assets/$namespace/textures/armor/${item.id}_layer_$blankLayer.png")
+        blankFile.parentFile.mkdirs()
+        ImageIO.write(BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB), "png", blankFile)
     }
 
     /**

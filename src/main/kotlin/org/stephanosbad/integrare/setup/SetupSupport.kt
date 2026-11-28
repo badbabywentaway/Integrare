@@ -41,10 +41,19 @@ internal fun copyTexture(
     resolution: TextureResolution,
     dest: File,
     logger: Logger
+): Boolean = copyTexture(catalog, item.texture, resolution, dest, logger)
+
+/** Copies the texture at [texture] (a path under `textures/`, not tied to a single catalog item) to [dest]. */
+internal fun copyTexture(
+    catalog: ItemCatalog,
+    texture: String,
+    resolution: TextureResolution,
+    dest: File,
+    logger: Logger
 ): Boolean {
-    val input = catalog.textures.open(item.texture, resolution)
+    val input = catalog.textures.open(texture, resolution)
     if (input == null) {
-        logger.warning("Texture not found: ${item.texture}")
+        logger.warning("Texture not found: $texture")
         return false
     }
     return try {
@@ -52,7 +61,7 @@ internal fun copyTexture(
         input.use { src -> FileOutputStream(dest).use { src.copyTo(it) } }
         true
     } catch (e: Exception) {
-        logger.warning("Failed to copy texture ${item.texture}: ${e.message}")
+        logger.warning("Failed to copy texture $texture: ${e.message}")
         false
     }
 }

@@ -42,6 +42,10 @@ object DemoCatalog {
             texture = "item/ruby_chair"
         )
         // Armor: supported on ItemsAdder/Oraxen/Nexo only for now - see CatalogItem.Armor.
+        // wornLayerTexture: a real worn-skin layer so ItemsAdder specifically can render a
+        // normal-looking helmet when worn, instead of its default flat floating icon (see
+        // ItemsAdderSetup.appendArmor's own doc). A solid fill, not a detailed skin -
+        // matches this whole demo's "rough shapes, not red squares" level of polish.
         val helmet = CatalogItem.Armor(
             id = "ruby_helmet",
             displayName = "<red>Ruby Helmet",
@@ -49,7 +53,8 @@ object DemoCatalog {
             slot = EquipmentSlot.HEAD,
             baseMaterial = Material.IRON_HELMET,
             armor = 4.0,
-            armorToughness = 1.0
+            armorToughness = 1.0,
+            wornLayerTexture = "armor/ruby_helmet_layer_1"
         )
 
         val recipes = listOf(

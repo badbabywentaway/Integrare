@@ -107,9 +107,17 @@ sealed interface CatalogItem {
      * A wearable armor piece. Only [ItemsAdderProvider][org.stephanosbad.integrare.provider.ItemsAdderProvider],
      * [OraxenProvider][org.stephanosbad.integrare.provider.OraxenProvider] and
      * [NexoProvider][org.stephanosbad.integrare.provider.NexoProvider] support this kind for now -
-     * the Native provider isn't wired up yet. The worn-body appearance is [baseMaterial]'s own
-     * vanilla look; only the inventory icon is custom. [slot] must be HEAD, CHEST, LEGS or FEET
+     * the Native provider isn't wired up yet. [slot] must be HEAD, CHEST, LEGS or FEET
      * (validated by [ItemCatalog]).
+     *
+     * Without [wornLayerTexture], the worn-body appearance is [baseMaterial]'s own vanilla
+     * look (only the inventory icon is custom) - the simple case every provider already
+     * supports. [wornLayerTexture], if given, is a real worn-skin layer (same path/texture
+     * convention as [texture] - a texture under `textures/`), exactly the shape of a
+     * vanilla armor layer texture (64x32, same UV layout as a player skin's corresponding
+     * body region) wherever a provider's own armor-rendering system can use one; ignored by
+     * a provider that can't (confirmed so far: this is ItemsAdder-specific - Oraxen/Nexo
+     * already render a proper worn shape from [texture] alone, no separate layer needed).
      *
      * @property slot Equipment slot this piece is worn in
      * @property baseMaterial Vanilla armor material the custom item is built on
@@ -117,6 +125,7 @@ sealed interface CatalogItem {
      * @property armor Bonus armor points, on top of [baseMaterial]'s own
      * @property armorToughness Bonus armor toughness, on top of [baseMaterial]'s own
      * @property knockbackResistance Bonus knockback resistance, on top of [baseMaterial]'s own
+     * @property wornLayerTexture Real worn-skin layer texture, where a provider can use one
      */
     data class Armor(
         override val id: String,
@@ -128,6 +137,7 @@ sealed interface CatalogItem {
         val armor: Double? = null,
         val armorToughness: Double? = null,
         val knockbackResistance: Double? = null,
+        val wornLayerTexture: String? = null,
         override val lore: List<String> = emptyList(),
         override val permission: String? = null,
         override val overrides: Map<ProviderKind, Overrides> = emptyMap()
