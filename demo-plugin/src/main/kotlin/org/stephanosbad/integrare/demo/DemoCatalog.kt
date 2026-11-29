@@ -16,7 +16,10 @@ import org.stephanosbad.integrare.catalog.TextureSource
 /**
  * Three simple catalog items, one of each kind Integrare supports, plus one
  * recipe of every kind - just enough to exercise every piece of the library
- * end to end against whichever provider is installed.
+ * end to end against whichever provider is installed. Also includes one
+ * deliberately-uncraftable recipe (an unavailable-material ingredient every provider
+ * should log a warning for and drop, rather than silently produce nothing) so that path
+ * gets exercised live too, not just unit-tested.
  */
 object DemoCatalog {
     const val NAMESPACE = "integraredemo"
@@ -88,6 +91,15 @@ object DemoCatalog {
                 id = "ruby_sword_cut",
                 result = "ruby_sword",
                 input = Ingredient.Custom("ruby_block")
+            ),
+            // Deliberately uncraftable on every provider: no server version has this
+            // material, so each provider's setup should log a warning naming it and drop
+            // the recipe, rather than silently producing nothing - confirms that path
+            // live rather than only in SetupSupportTest.
+            CatalogRecipe.Shapeless(
+                id = "ruby_block_from_unobtainium",
+                result = "ruby_block",
+                ingredients = listOf(Ingredient.Vanilla("UNOBTAINIUM"))
             )
         )
 
