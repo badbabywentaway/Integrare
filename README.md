@@ -1,5 +1,9 @@
 # Integrare
 
+<p align="center">
+  <img src="assets/logo/integrare-logo.png" alt="Integrare logo" width="160">
+</p>
+
 A custom item provider abstraction for Paper plugins. Write your plugin against one
 small interface and let the server owner choose the item plugin:
 
