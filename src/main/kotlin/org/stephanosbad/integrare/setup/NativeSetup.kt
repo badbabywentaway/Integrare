@@ -28,12 +28,10 @@ import org.bukkit.NamespacedKey
 import org.bukkit.attribute.Attribute
 import org.bukkit.attribute.AttributeModifier
 import org.bukkit.inventory.EquipmentSlotGroup
-import org.bukkit.inventory.FurnaceRecipe
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.RecipeChoice
 import org.bukkit.inventory.ShapedRecipe
 import org.bukkit.inventory.ShapelessRecipe
-import org.bukkit.inventory.StonecuttingRecipe
 import org.stephanosbad.integrare.ProviderKind
 import org.stephanosbad.integrare.catalog.CatalogItem
 import org.stephanosbad.integrare.catalog.CatalogRecipe
@@ -52,6 +50,13 @@ import java.util.zip.ZipOutputStream
 /**
  * Installs an [ItemCatalog] into the built-in [NativeItemProvider]: registers its
  * items and recipes at startup, and generates the resource pack clients need.
+ *
+ * Deliberately the most limited provider: no armor, no furniture, only
+ * shaped/shapeless recipes (no furnace or stonecutting), and at most
+ * [MAX_NATIVE_BLOCKS] custom blocks. This is the free fallback for when no premium
+ * provider is installed - a real content pack is meant to outgrow it, not live on
+ * it, so each limit logs a warning pointing at ItemsAdder/Oraxen/Nexo instead of
+ * silently doing less than the catalog asked for.
  *
  * Slots follow `catalog.slotOrdered(NATIVE)`: the n-th item gets custom model data
  * `cmdBase + n`, and the n-th block gets note block state n (25 notes per
@@ -97,17 +102,48 @@ class NativeSetup(
     private val packMeta = File(packRoot, "pack.mcmeta")
     private val miniMessage = MiniMessage.miniMessage()
 
-    // Armor isn't supported on this provider yet (ItemsAdder/Oraxen/Nexo only, for now) -
-    // filtered out here so nothing downstream (registration, model/CMD assignment) ever
-    // sees one. The `is CatalogItem.Armor` branches below only exist to satisfy Kotlin's
+    // Deliberately-limited free fallback: armor and furniture aren't supported at all,
+    // and custom blocks are capped at MAX_NATIVE_BLOCKS - a real content pack needs a
+    // premium provider (ItemsAdder, Oraxen, or Nexo) to get the rest of the catalog. The
+    // `is CatalogItem.Armor`/`Furniture` branches below only exist to satisfy Kotlin's
     // sealed-class exhaustiveness check and are unreachable in practice.
-    private val slotted: List<CatalogItem> = catalog.slotOrdered(ProviderKind.NATIVE).filter { item ->
-        if (item is CatalogItem.Armor) {
-            logger.warning("Armor '${item.id}' isn't supported on the native provider yet. Skipped.")
-            false
-        } else {
-            true
+    private val slotted: List<CatalogItem> = run {
+        var registeredBlocks = 0
+        var skippedArmor = 0
+        var skippedFurniture = 0
+        var skippedBlocks = 0
+        val result = catalog.slotOrdered(ProviderKind.NATIVE).filter { item ->
+            when (item) {
+                is CatalogItem.Armor -> { skippedArmor++; false }
+                is CatalogItem.Furniture -> { skippedFurniture++; false }
+                is CatalogItem.Block ->
+                    if (registeredBlocks < MAX_NATIVE_BLOCKS) {
+                        registeredBlocks++; true
+                    } else {
+                        skippedBlocks++; false
+                    }
+                is CatalogItem.Item -> true
+            }
         }
+        if (skippedArmor > 0) {
+            logger.warning(
+                "Native provider doesn't support armor - $skippedArmor piece(s) skipped. " +
+                    "Get ItemsAdder, Oraxen, or Nexo for armor support."
+            )
+        }
+        if (skippedFurniture > 0) {
+            logger.warning(
+                "Native provider doesn't support furniture - $skippedFurniture piece(s) skipped. " +
+                    "Get ItemsAdder, Oraxen, or Nexo for furniture support."
+            )
+        }
+        if (skippedBlocks > 0) {
+            logger.warning(
+                "Native provider supports at most $MAX_NATIVE_BLOCKS custom blocks - " +
+                    "$skippedBlocks block(s) skipped. Get ItemsAdder, Oraxen, or Nexo for unlimited custom blocks."
+            )
+        }
+        result
     }
     private val blocks: List<CatalogItem.Block> = slotted.filterIsInstance<CatalogItem.Block>()
 
@@ -143,7 +179,7 @@ class NativeSetup(
                     provider.registerBlockState(namespacedId, Instrument.valueOf(instrument.bukkitName), note)
                 }
                 is CatalogItem.Item -> provider.registerItemStack(namespacedId, buildItemStack(item))
-                is CatalogItem.Furniture -> provider.registerItemStack(namespacedId, buildFurnitureItemStack(item))
+                is CatalogItem.Furniture -> Unit // unreachable - filtered out of `slotted`
                 is CatalogItem.Armor -> Unit // unreachable - filtered out of `slotted`
             }
         }
@@ -203,23 +239,18 @@ class NativeSetup(
         return stack
     }
 
-    /** The item players hold before placing [item] as furniture - same shape as a block's held item. */
-    private fun buildFurnitureItemStack(item: CatalogItem.Furniture): ItemStack {
-        val stack = ItemStack(Material.PAPER)
-        stack.editMeta { meta ->
-            meta.displayName(displayName(item))
-            if (item.lore.isNotEmpty()) meta.lore(item.lore.map { miniMessage.deserialize(it) })
-        }
-        stack.setData(
-            DataComponentTypes.CUSTOM_MODEL_DATA,
-            CustomModelData.customModelData().addFloat(customModelData.getValue(item.id).toFloat()).build()
-        )
-        return stack
-    }
-
+    /**
+     * Only shaped/shapeless crafting-table recipes on this provider - furnace and
+     * stonecutting recipes are a premium-provider feature, so they're counted and
+     * skipped here instead of built.
+     */
     private fun registerRecipes() {
+        var skippedFurnace = 0
+        var skippedStonecutting = 0
         for (recipe in catalog.recipes) {
             if (!recipe.isAvailable(resolveMaterial)) continue
+            if (recipe is CatalogRecipe.Furnace) { skippedFurnace++; continue }
+            if (recipe is CatalogRecipe.Stonecutting) { skippedStonecutting++; continue }
             val result = provider.getItemStack("$namespace:${recipe.result}") ?: continue
             result.amount = recipe.amount
             val key = NamespacedKey(namespace, recipe.id)
@@ -235,16 +266,21 @@ class NativeSetup(
                         choices.forEach { (char, choice) -> setIngredient(char, choice) }
                     }
                 }
-                is CatalogRecipe.Furnace -> {
-                    val inputChoice = choice(recipe.input) ?: continue
-                    FurnaceRecipe(key, result, inputChoice, recipe.experience, recipe.cookingTime)
-                }
-                is CatalogRecipe.Stonecutting -> {
-                    val inputChoice = choice(recipe.input) ?: continue
-                    StonecuttingRecipe(key, result, inputChoice)
-                }
+                is CatalogRecipe.Furnace, is CatalogRecipe.Stonecutting -> error("unreachable - skipped above")
             }
             Bukkit.addRecipe(bukkitRecipe)
+        }
+        if (skippedFurnace > 0) {
+            logger.warning(
+                "Native provider only supports shaped/shapeless crafting - $skippedFurnace furnace " +
+                    "recipe(s) skipped. Get ItemsAdder, Oraxen, or Nexo for smelting recipes."
+            )
+        }
+        if (skippedStonecutting > 0) {
+            logger.warning(
+                "Native provider only supports shaped/shapeless crafting - $skippedStonecutting " +
+                    "stonecutting recipe(s) skipped. Get ItemsAdder, Oraxen, or Nexo for stonecutting recipes."
+            )
         }
     }
 
@@ -367,17 +403,7 @@ class NativeSetup(
 }
                     """.trimIndent()
                 )
-                is CatalogItem.Furniture -> write(
-                    file,
-                    """
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "$namespace:${item.texture}"
-  }
-}
-                    """.trimIndent()
-                )
+                is CatalogItem.Furniture -> Unit // unreachable - filtered out of `slotted`
                 is CatalogItem.Armor -> Unit // unreachable - filtered out of `slotted`
             }
         }
@@ -434,7 +460,7 @@ class NativeSetup(
     private fun baseMaterial(item: CatalogItem) = when (item) {
         is CatalogItem.Block -> Material.PAPER
         is CatalogItem.Item -> item.baseMaterialFor(ProviderKind.NATIVE)
-        is CatalogItem.Furniture -> Material.PAPER
+        is CatalogItem.Furniture -> Material.PAPER // unreachable - filtered out of `slotted`
         is CatalogItem.Armor -> Material.PAPER // unreachable - filtered out of `slotted`
     }
 
@@ -564,5 +590,13 @@ class NativeSetup(
 
         /** Unpowered note block states available for custom blocks */
         const val NOTE_BLOCK_STATES = 16 * NOTES
+
+        /**
+         * Custom blocks beyond this aren't registered on the native fallback - a
+         * deliberate limit (well under [NOTE_BLOCK_STATES]) so a real content pack
+         * needs a premium provider (ItemsAdder, Oraxen, or Nexo) rather than staying
+         * on Native indefinitely.
+         */
+        const val MAX_NATIVE_BLOCKS = 256
     }
 }

@@ -45,9 +45,9 @@ class NativeSetupTest {
     private fun block(id: String) = CatalogItem.Block(id, id, "block/$id")
     private val tool = CatalogItem.Item("tool", "Tool", "item/tool", Material.GOLDEN_PICKAXE, handheld = true)
 
-    private fun setup(catalog: ItemCatalog, cmdBase: Int = 1000) = NativeSetup(
+    private fun setup(catalog: ItemCatalog, cmdBase: Int = 1000, noteBlockStateOffset: Int = 0) = NativeSetup(
         catalog, NativeItemProvider(), dataFolder, Logger.getLogger("NativeSetupTest"),
-        cmdBase, "test-pack.zip", "Test Pack"
+        cmdBase, "test-pack.zip", "Test Pack", noteBlockStateOffset = noteBlockStateOffset
     )
 
     private fun read(path: String) = File(dataFolder, "native-pack/$path").readText()
@@ -79,17 +79,30 @@ class NativeSetupTest {
     }
 
     @Test
-    fun `the 26th block moves to the second instrument`() {
-        val catalog = ItemCatalog("t", (0..25).map { block("b$it") }, textures = png)
-        setup(catalog).generatePack()
+    fun `a block state offset past 25 rolls over to the second instrument`() {
+        // Real catalogs never reach the 26th native block on their own anymore (see
+        // "blocks beyond the free limit are skipped"), but a second plugin's blocks start
+        // numbering from a noteBlockStateOffset to avoid colliding with the first's - this
+        // exercises the same instrument-rollover math from that offset instead.
+        val catalog = ItemCatalog("t", listOf(block("a")), textures = png)
+        setup(catalog, noteBlockStateOffset = 25).generatePack()
         assertTrue(read("assets/minecraft/blockstates/note_block.json")
-            .contains("\"instrument=basedrum,note=0,powered=false\": {\"model\": \"t:block/b25\"}"))
+            .contains("\"instrument=basedrum,note=0,powered=false\": {\"model\": \"t:block/a\"}"))
     }
 
     @Test
-    fun `more blocks than note block states is rejected`() {
-        val catalog = ItemCatalog("t", (0..NativeSetup.NOTE_BLOCK_STATES).map { block("b$it") }, textures = png)
-        assertThrows<IllegalArgumentException> { setup(catalog) }
+    fun `blocks beyond the free limit are skipped`() {
+        val catalog = ItemCatalog("t", (0 until NativeSetup.MAX_NATIVE_BLOCKS + 5).map { block("b$it") }, textures = png)
+        setup(catalog).generatePack()
+        val states = read("assets/minecraft/blockstates/note_block.json")
+        assertTrue(states.contains("\"model\": \"t:block/b${NativeSetup.MAX_NATIVE_BLOCKS - 1}\""))
+        assertTrue(!states.contains("\"model\": \"t:block/b${NativeSetup.MAX_NATIVE_BLOCKS}\""))
+    }
+
+    @Test
+    fun `offset plus the free block limit beyond note block states is rejected`() {
+        val catalog = ItemCatalog("t", listOf(block("a")), textures = png)
+        assertThrows<IllegalArgumentException> { setup(catalog, noteBlockStateOffset = NativeSetup.NOTE_BLOCK_STATES) }
     }
 
     @Test
