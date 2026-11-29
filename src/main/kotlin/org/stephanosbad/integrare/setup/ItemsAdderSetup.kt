@@ -69,7 +69,7 @@ class ItemsAdderSetup(
     private val items = catalog.items.filterIsInstance<CatalogItem.Item>()
     private val furniture = catalog.items.filterIsInstance<CatalogItem.Furniture>()
     private val armor = catalog.items.filterIsInstance<CatalogItem.Armor>()
-    private val recipes = catalog.recipes.filter { it.isAvailable(resolveMaterial) }.filter { recipe ->
+    private val recipes = catalog.recipes.withAvailableMaterials(resolveMaterial, logger).filter { recipe ->
         // ItemsAdder's crafting_table ingredient matching only ever consumes 1 per
         // matched grid cell (confirmed by decompiling its recipe-loading and
         // crafting-match code - no "amount" is read for an input ingredient, and
@@ -87,6 +87,20 @@ class ItemsAdderSetup(
             }
         }
         true
+    }
+
+    init {
+        // Not filtered out of `recipes` above (unlike the duplicate-ingredient case) since
+        // it's still counted in SetupResult's recipe total - it's just never written by
+        // itemsYaml(), which only ever collects Shaped/Shapeless/Furnace. See itemsYaml().
+        val skippedStonecutting = recipes.count { it is CatalogRecipe.Stonecutting }
+        if (skippedStonecutting > 0) {
+            logger.warning(
+                "ItemsAdder has no stonecutter recipe type of its own (core ItemsAdder, not the " +
+                    "separate ItemsAdderAdditions addon) - $skippedStonecutting stonecutting " +
+                    "recipe(s) skipped. Get Oraxen or Nexo for stonecutting support."
+            )
+        }
     }
 
     private val miniMessage = MiniMessage.miniMessage()
@@ -499,9 +513,7 @@ class ItemsAdderSetup(
     }
 
     /**
-     * Writes a wearable armor piece. The worn-body appearance is [item]'s own
-     * [baseMaterial][CatalogItem.Armor.baseMaterialFor]'s vanilla look - only the
-     * inventory icon and optional stat bonuses are custom (no custom worn skin yet).
+     * Writes a wearable armor piece.
      * `equipment.slot_attribute_modifiers` confirmed by decompiling the installed
      * ItemsAdder 5.0.0-beta-5 jar (its item loader reads `equipment.slot` and
      * `equipment.slot_attribute_modifiers.<armor|attack_damage|knockback_resistance>`

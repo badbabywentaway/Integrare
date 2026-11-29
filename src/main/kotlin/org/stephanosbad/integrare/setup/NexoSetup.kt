@@ -62,7 +62,7 @@ class NexoSetup(
     private val stonecuttingFile = File(nexoFolder, "recipes/stonecutting/$namespace.yml")
     private val readmeFile = File(nexoFolder, "${pluginName}_README.txt")
 
-    private val recipes = catalog.recipes.filter { it.isAvailable(resolveMaterial) }
+    private val recipes = catalog.recipes.withAvailableMaterials(resolveMaterial, logger)
     private val blocks = catalog.items.filterIsInstance<CatalogItem.Block>()
     private val furniture = catalog.items.filterIsInstance<CatalogItem.Furniture>()
     private val wornLayerArmor = catalog.items.filterIsInstance<CatalogItem.Armor>().filter { it.wornLayerTexture != null }

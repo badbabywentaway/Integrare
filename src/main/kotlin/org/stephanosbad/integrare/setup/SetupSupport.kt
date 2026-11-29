@@ -17,7 +17,10 @@
  */
 package org.stephanosbad.integrare.setup
 
+import org.bukkit.Material
 import org.stephanosbad.integrare.catalog.CatalogItem
+import org.stephanosbad.integrare.catalog.CatalogRecipe
+import org.stephanosbad.integrare.catalog.Ingredient
 import org.stephanosbad.integrare.catalog.ItemCatalog
 import org.stephanosbad.integrare.catalog.TextureResolution
 import java.io.File
@@ -25,6 +28,30 @@ import java.io.FileOutputStream
 import java.util.logging.Logger
 
 // Helpers shared by the file-based provider setups
+
+/**
+ * Drops any recipe referencing a vanilla material [resolveMaterial] can't find on this
+ * server version - [CatalogRecipe.isAvailable] already decides which ones, but silently
+ * doing so would be indistinguishable from a genuine bug report ("this doesn't craft") on
+ * every provider, so each dropped recipe is logged with the material(s) that caused it.
+ */
+internal fun List<CatalogRecipe>.withAvailableMaterials(
+    resolveMaterial: (String) -> Material?,
+    logger: Logger
+): List<CatalogRecipe> {
+    val (available, unavailable) = partition { it.isAvailable(resolveMaterial) }
+    for (recipe in unavailable) {
+        val missing = recipe.ingredients.filterIsInstance<Ingredient.Vanilla>()
+            .map { it.material }
+            .filter { resolveMaterial(it) == null }
+            .distinct()
+        logger.warning(
+            "Recipe '${recipe.id}' needs material(s) ${missing.joinToString()} that don't exist " +
+                "on this server version - skipped."
+        )
+    }
+    return available
+}
 
 /** A double-quoted YAML scalar */
 internal fun yamlQuote(text: String): String =

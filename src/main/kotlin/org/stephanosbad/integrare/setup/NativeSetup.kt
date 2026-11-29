@@ -247,8 +247,7 @@ class NativeSetup(
     private fun registerRecipes() {
         var skippedFurnace = 0
         var skippedStonecutting = 0
-        for (recipe in catalog.recipes) {
-            if (!recipe.isAvailable(resolveMaterial)) continue
+        for (recipe in catalog.recipes.withAvailableMaterials(resolveMaterial, logger)) {
             if (recipe is CatalogRecipe.Furnace) { skippedFurnace++; continue }
             if (recipe is CatalogRecipe.Stonecutting) { skippedStonecutting++; continue }
             val result = provider.getItemStack("$namespace:${recipe.result}") ?: continue
