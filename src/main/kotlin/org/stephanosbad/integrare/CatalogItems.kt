@@ -49,10 +49,16 @@ class CatalogItems(
      * result. Null if [id] isn't in the catalog, or the provider has none for
      * it (not set up yet).
      */
-    fun get(id: String): ItemStack? = cache.getOrPut(id) {
-        val item = catalog.item(id) ?: return@getOrPut null
-        providerOf()?.getItemStack(catalog.namespacedId(item))
-    }?.clone()
+    fun get(id: String): ItemStack? {
+        // ConcurrentHashMap rejects null values, so a provider miss (item not
+        // registered for the active provider, or setup hasn't run yet) is never
+        // cached - only resolved lookups are, and a miss is cheap to retry.
+        cache[id]?.let { return it.clone() }
+        val item = catalog.item(id) ?: return null
+        val stack = providerOf()?.getItemStack(catalog.namespacedId(item)) ?: return null
+        cache[id] = stack
+        return stack.clone()
+    }
 
     /** Forget every cached lookup, so the next [get] call resolves fresh. */
     fun invalidate() = cache.clear()
