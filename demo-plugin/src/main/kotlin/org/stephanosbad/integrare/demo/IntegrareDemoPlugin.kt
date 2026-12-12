@@ -100,9 +100,9 @@ class IntegrareDemoPlugin : JavaPlugin() {
             server.pluginManager.registerEvents(
                 CustomFurniturePlaceListener(
                     provider = itemsAdderProvider,
-                    matches = { it.itemName == "ruby_chair" },
+                    matches = { it.itemName == "rooby_chair" },
                     onPlace = { _, player, location, _ ->
-                        val item = itemCatalog.item("ruby_chair")
+                        val item = itemCatalog.item("rooby_chair")
                         if (item != null) {
                             val entity = itemsAdderProvider.placeFurniture(
                                 itemCatalog.namespacedId(item), location, yawToBlockFace(player.location.yaw)
@@ -133,13 +133,13 @@ class IntegrareDemoPlugin : JavaPlugin() {
 
         val provider = customItemProviderManager.getProvider()
         if (provider != null) {
-            // CustomBlockClickListener: observes a left-click/damage on the ruby block
+            // CustomBlockClickListener: observes a left-click/damage on the rooby block
             // without consuming it - logs only, the block still breaks normally after.
             server.pluginManager.registerEvents(
                 CustomBlockClickListener(
                     provider = provider,
-                    matches = { it.blockName == "ruby_block" },
-                    onClick = { _, player -> player.sendMessage(Component.text("(click detected on the ruby block)").color(NamedTextColor.GRAY)) }
+                    matches = { it.blockName == "rooby_block" },
+                    onClick = { _, player -> player.sendMessage(Component.text("(click detected on the rooby block)").color(NamedTextColor.GRAY)) }
                 ),
                 this
             )
@@ -149,22 +149,22 @@ class IntegrareDemoPlugin : JavaPlugin() {
             server.pluginManager.registerEvents(
                 CustomBlockHitListener(
                     provider = provider,
-                    matches = { it.blockName == "ruby_block" },
+                    matches = { it.blockName == "rooby_block" },
                     onHit = { _, player ->
-                        player.sendMessage(Component.text("You hit the Ruby Block!").color(NamedTextColor.RED))
+                        player.sendMessage(Component.text("You hit the Rooby Block!").color(NamedTextColor.RED))
                         false
                     }
                 ),
                 this
             )
 
-            // CustomItemUseListener: right-click while holding the ruby sword
+            // CustomItemUseListener: right-click while holding the rooby sword
             server.pluginManager.registerEvents(
                 CustomItemUseListener(
                     provider = provider,
-                    matches = { it.itemName == "ruby_sword" },
+                    matches = { it.itemName == "rooby_sword" },
                     onUse = { _, player ->
-                        player.sendMessage(Component.text("You swing the Ruby Sword!").color(NamedTextColor.RED))
+                        player.sendMessage(Component.text("You swing the Rooby Sword!").color(NamedTextColor.RED))
                         false
                     }
                 ),

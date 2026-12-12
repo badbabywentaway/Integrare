@@ -65,8 +65,8 @@ class DemoCommand(
         }
         when (action) {
             "place" -> {
-                val item = plugin.itemCatalog.item("ruby_chair")
-                    ?: return sender.sendMessage(Component.text("ruby_chair isn't in the catalog.").color(NamedTextColor.RED))
+                val item = plugin.itemCatalog.item("rooby_chair")
+                    ?: return sender.sendMessage(Component.text("rooby_chair isn't in the catalog.").color(NamedTextColor.RED))
                 val namespacedId = plugin.itemCatalog.namespacedId(item)
                 // Snapped to the center of the block under the player's feet, rather than
                 // the player's own fractional position, so repeated test placements land on
@@ -74,7 +74,7 @@ class DemoCommand(
                 // own display-transform offset apart from wherever the player happened to stand.
                 val entity = provider.placeFurniture(namespacedId, blockCenter(sender), yawToBlockFace(sender.location.yaw))
                 if (entity != null) {
-                    sender.sendMessage(Component.text("Placed a ruby chair.").color(NamedTextColor.GREEN))
+                    sender.sendMessage(Component.text("Placed a rooby chair.").color(NamedTextColor.GREEN))
                 } else {
                     sender.sendMessage(
                         Component.text("Failed to place furniture - has setup been run?").color(NamedTextColor.RED)
