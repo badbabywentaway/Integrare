@@ -303,6 +303,15 @@ class OraxenSetup(
      * `ruby_helmet`/`ruby_chestplate`/etc. all share `equippable.model: oraxen:ruby` and a
      * `ruby_armor_layer_1/2.png` pair with no per-item YAML layer reference at all. See
      * [writeArmorLayerTextures].
+     *
+     * The generated equipment asset always lands under the **`oraxen:`** namespace
+     * (`assets/oraxen/equipment/<id>.json`, `assets/oraxen/textures/entity/equipment/...`),
+     * regardless of which plugin's pack folder the source texture came from - confirmed by
+     * inspecting a compiled `pack.zip` directly. `model:` must reference it as `oraxen:<id>`,
+     * not `$namespace:<id>`; this item's own namespace never contains the generated asset.
+     * A prior version of this code used `$namespace:${item.id}`, which happened to look
+     * correct only because of an unrelated item-id collision that masked it - see
+     * `DemoCatalog`'s own "rooby" rename history.
      */
     private fun StringBuilder.appendArmor(item: CatalogItem.Armor) {
         appendLine("${item.id}:")
@@ -320,7 +329,7 @@ class OraxenSetup(
         appendLine("  Components:")
         appendLine("    equippable:")
         appendLine("      slot: ${item.slot.name}")
-        if (item.wornLayerTexture != null) appendLine("      model: $namespace:${item.id}")
+        if (item.wornLayerTexture != null) appendLine("      model: oraxen:${item.id}")
         item.durability?.let {
             appendLine("  Mechanics:")
             appendLine("    durability:")

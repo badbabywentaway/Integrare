@@ -18,6 +18,7 @@
 package org.stephanosbad.integrare.setup
 
 import org.bukkit.Material
+import org.bukkit.inventory.EquipmentSlot
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -79,5 +80,28 @@ class OraxenSetupTest {
         assertTrue(result.success)
         assertEquals(1, count("shapeless.yml", "test_gem"))
         assertEquals(1, count("shapeless.yml", "user_recipe"))
+    }
+
+    @Test
+    fun `armor with a worn layer texture references the oraxen namespace, not the plugin's own`() {
+        // The generated equipment asset always lands under assets/oraxen/..., regardless of
+        // which plugin's pack folder the source texture came from (confirmed by inspecting a
+        // compiled pack.zip live) - equippable.model must reference it as "oraxen:<id>".
+        // Using "$namespace:<id>" instead looks plausible but silently never resolves.
+        val helmet = CatalogItem.Armor(
+            id = "helmet", displayName = "Helmet", texture = "item/helmet",
+            slot = EquipmentSlot.HEAD, baseMaterial = Material.IRON_HELMET,
+            wornLayerTexture = "armor/helmet_layer_1"
+        )
+        val armorCatalog = ItemCatalog("test", listOf(helmet), textures = TextureSource { _, _ -> null })
+        val armorSetup = OraxenSetup(
+            armorCatalog, oraxenFolder, Logger.getLogger("OraxenSetupTest"), "Test", resolveMaterial = { Material.STONE }
+        )
+
+        armorSetup.install()
+
+        val yaml = File(oraxenFolder, "items/test_blocks.yml").readText()
+        assertTrue(yaml.contains("      model: oraxen:helmet"))
+        assertTrue(!yaml.contains("model: test:helmet"))
     }
 }
