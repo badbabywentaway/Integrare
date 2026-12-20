@@ -11,7 +11,7 @@ small interface and let the server owner choose the item plugin:
 |------------|---------------------------------------------|
 | ItemsAdder | ItemsAdder is installed                     |
 | Oraxen     | Oraxen is installed                         |
-| Nexo       | Nexo is installed (untested, see below)     |
+| Nexo       | Nexo is installed                           |
 | NativeItems| none of the above — built-in fallback       |
 
 Integrare is a library, not a plugin: shade it into your plugin jar.
@@ -155,7 +155,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.badbabywentaway:Integrare:0.2.0")
+    implementation("com.github.badbabywentaway:Integrare:1.0.0")
 }
 
 tasks.shadowJar {
@@ -175,10 +175,27 @@ Requires JDK 25.
 
 ## Status
 
-- Targets Paper 26.3.
-- The Nexo provider and `NexoSetup` are written against Nexo's public API and
-  the config keys its parsers read, but have not been run against a live Nexo
-  server (premium license required).
+Armor (`CatalogItem.Armor`) and furniture (`CatalogItem.Furniture`) are
+supported on ItemsAdder, Oraxen, and Nexo. The built-in Native fallback
+deliberately does not support armor or furniture, limits custom blocks to
+256, and only registers shaped/shapeless recipes (no furnace or
+stonecutting) — a real content pack is meant to outgrow it, not live on it.
+Each limit logs a warning pointing at the premium providers.
+
+All four providers (ItemsAdder, Oraxen, Nexo, Native) have been verified
+live, including armor, furniture, custom blocks, and recipes.
+
+**Minecraft/Paper compatibility:**
+
+| Minecraft | Native | ItemsAdder | Oraxen | Nexo |
+|-----------|--------|------------|--------|------|
+| 26.3      | ✅     | ✅ `4.1.0-beta-nativepackets-3`+ | ✅ `1.220.0`+ | ✅ `1.29.1`+ |
+| 26.4.x    | ✅     | ❌ (its `NativePackets` dependency and its own code both break on Paper 26.4+) | ✅ `1.222.1`+ | ✅ `1.32`+ (beta) |
+
+ItemsAdder has no public 26.4-compatible build yet. Until it does, a
+consumer targeting 26.4 should expect ItemsAdder support to be unavailable
+(Integrare's own code still handles this gracefully — ItemsAdder just won't
+enable).
 
 ## License
 
