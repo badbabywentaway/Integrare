@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1000" viewBox="-60 -60 1120 1120" role="img" aria-label="Integrare logo">
+<title>Integrare logo</title>
+<defs>
+<linearGradient id="metalBlue" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="1000">
+<stop offset="0" stop-color="#1B214F"/>
+<stop offset="0.28" stop-color="#4A5BB4"/>
+<stop offset="0.46" stop-color="#AFB6F0"/>
+<stop offset="0.54" stop-color="#D4D6F8"/>
+<stop offset="0.72" stop-color="#4455AC"/>
+<stop offset="1" stop-color="#171C45"/>
+</linearGradient>
+<linearGradient id="metalPink" gradientUnits="userSpaceOnUse" x1="333.3" y1="211.25" x2="666.7" y2="788.75">
+<stop offset="0" stop-color="#4A1032"/>
+<stop offset="0.28" stop-color="#B43C80"/>
+<stop offset="0.46" stop-color="#F0A4CE"/>
+<stop offset="0.54" stop-color="#FAD2E7"/>
+<stop offset="0.72" stop-color="#A9347B"/>
+<stop offset="1" stop-color="#3F0D2A"/>
+</linearGradient>
+<filter id="chamfer" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="3" result="slope"/>
+<feDiffuseLighting in="slope" surfaceScale="6" diffuseConstant="1" lighting-color="#FFFFFF" result="diffuse"><feDistantLight azimuth="225" elevation="40"/></feDiffuseLighting>
+<feComposite in="SourceGraphic" in2="diffuse" operator="arithmetic" k1="1.55" k2="0" k3="0" k4="0" result="shaded"/>
+<feComposite in="shaded" in2="SourceAlpha" operator="in" result="body"/>
+<feSpecularLighting in="slope" surfaceScale="6" specularConstant="0.9" specularExponent="20" lighting-color="#FFFFFF" result="spec"><feDistantLight azimuth="225" elevation="40"/></feSpecularLighting>
+<feComposite in="spec" in2="SourceAlpha" operator="in" result="shine"/>
+<feComposite in="body" in2="shine" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0"/>
+</filter>
+</defs>
+<path d="M333.3 211.25 H666.7 V266.85 H541.8 A14 14 0 0 0 527.8 280.85 V719.15 A14 14 0 0 0 541.8 733.15 H666.7 V788.75 H333.3 V733.15 H458.2 A14 14 0 0 0 472.2 719.15 V280.85 A14 14 0 0 0 458.2 266.85 H333.3 Z" fill="url(#metalPink)" filter="url(#chamfer)"/>
+<g filter="url(#chamfer)">
+<g id="logoArc"><path d="M1000 500 A455.1 455.1 0 0 0 544.9 44.9 A281.25 281.25 0 0 0 263.7 326.2 A173.8 173.8 0 0 0 437.5 500" fill="none" stroke="url(#metalBlue)" stroke-width="27.5" stroke-linecap="round"/></g>
+<use href="#logoArc" xlink:href="#logoArc" transform="rotate(90 500 500)"/>
+<use href="#logoArc" xlink:href="#logoArc" transform="rotate(180 500 500)"/>
+<use href="#logoArc" xlink:href="#logoArc" transform="rotate(270 500 500)"/>
+<polygon points="419.4,400 580.6,400 500,480.6" fill="url(#metalBlue)"/>
+<polygon points="600,419.4 600,580.6 519.4,500" fill="url(#metalBlue)"/>
+<polygon points="580.6,600 419.4,600 500,519.4" fill="url(#metalBlue)"/>
+<polygon points="400,580.6 400,419.4 480.6,500" fill="url(#metalBlue)"/>
+</g>
+</svg>
